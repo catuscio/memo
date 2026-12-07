@@ -1,0 +1,16 @@
+[package]
+name = "memo"
+version = "0.1.0"
+edition = "2021"
+description = "A simple notepad for the terminal"
+
+[dependencies]
+crossterm = "0.29"
+unicode-width = "0.2"
+unicode-segmentation = "1.12"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
