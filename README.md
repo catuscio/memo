@@ -182,3 +182,7 @@ MEMO_DIR="$HOME/notes" memo
 ```
 
 Saves use unique temporary files and a folder lock to coordinate memo processes. If a note changes on disk while you edit it, your changes are saved to a conflict copy. External applications do not participate in the folder lock.
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 catuscio.
