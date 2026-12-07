@@ -12,7 +12,7 @@ use crate::store::{self, Store};
 
 pub enum Start {
     New,
-    List,
+    List(String),
     Today,
 }
 
@@ -70,7 +70,12 @@ fn open_daily(store: &Store) -> io::Result<Editor> {
         let pos = store.position(&path);
         return Ok(Editor::new(path.clone(), &store::read(&path)?, false, pos));
     }
-    Ok(Editor::new(path, &format!("# {}\n\n", store::today()), false, None))
+    Ok(Editor::new(
+        path,
+        &format!("# {}\n\n", store::today()),
+        false,
+        None,
+    ))
 }
 
 fn external_edit(path: &Path) -> io::Result<()> {
@@ -79,20 +84,31 @@ fn external_edit(path: &Path) -> io::Result<()> {
         .ok()
         .filter(|e| !e.trim().is_empty())
         .unwrap_or_else(|| "vi".into());
-    let status = Command::new("sh").arg("-c").arg(format!("{editor} \"$1\"")).arg("sh").arg(path).status()?;
+    let status = Command::new("sh")
+        .arg("-c")
+        .arg(format!("{editor} \"$1\""))
+        .arg("sh")
+        .arg(path)
+        .status()?;
     if status.success() {
         Ok(())
     } else {
-        Err(io::Error::other(format!("{editor} exited with status {status}")))
+        Err(io::Error::other(format!(
+            "{editor} exited with status {status}"
+        )))
     }
 }
 
 pub fn run(store: &Store, start: Start) -> io::Result<()> {
-    let mut list = ListView::load(store)?;
+    let query = match &start {
+        Start::List(query) => query.as_str(),
+        _ => "",
+    };
+    let mut list = ListView::load(store, query)?;
     let mut editor = match start {
         Start::New => Some(Editor::new(store.new_note_path(), "", false, None)),
         Start::Today => Some(open_daily(store)?),
-        Start::List => None,
+        Start::List(_) => None,
     };
     let _term = Terminal::enter()?;
     let mut out = BufWriter::new(io::stdout());
@@ -153,8 +169,12 @@ pub fn run(store: &Store, start: Start) -> io::Result<()> {
                     suspend();
                     let result = external_edit(&e.path);
                     resume()?;
-                    let content = store::read(&e.path).unwrap_or_default();
-                    *e = Editor::new(e.path.clone(), &content, false, Some(e.position()));
+                    match store::read(&e.path) {
+                        Ok(content) => {
+                            *e = Editor::new(e.path.clone(), &content, false, Some(e.position()))
+                        }
+                        Err(err) => e.flash(format!("Reload failed: {err}")),
+                    }
                     if let Err(err) = result {
                         e.flash(format!("External editor: {err}"));
                     }
@@ -170,18 +190,29 @@ pub fn run(store: &Store, start: Start) -> io::Result<()> {
             }
             let path = e.path.clone();
             editor = None;
-            list.reload(store, Some(&path))?;
+            if let Err(err) = list.reload(store, Some(&path)) {
+                list.flash(format!("Refresh failed: {err}"));
+            }
             continue;
         }
 
-        match list.key(key, store, &mut out)? {
+        let action = match list.key(key, store, &mut out) {
+            Ok(action) => action,
+            Err(err) => {
+                list.flash(format!("Action failed: {err}"));
+                continue;
+            }
+        };
+        match action {
             list::Action::Stay => {}
             list::Action::Quit => break,
-            list::Action::Open(path) => {
-                let content = store::read(&path)?;
-                let pos = store.position(&path);
-                editor = Some(Editor::new(path, &content, false, pos));
-            }
+            list::Action::Open(path) => match store::read(&path) {
+                Ok(content) => {
+                    let pos = store.position(&path);
+                    editor = Some(Editor::new(path, &content, false, pos));
+                }
+                Err(err) => list.flash(format!("Open failed: {err}")),
+            },
             list::Action::New(initial) => {
                 let dirty = !initial.is_empty();
                 editor = Some(Editor::new(store.new_note_path(), &initial, dirty, None));

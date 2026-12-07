@@ -19,7 +19,7 @@ const AUTOSAVE_DELAY: Duration = Duration::from_millis(700);
 const GROUP_WINDOW: Duration = Duration::from_secs(2);
 const UNDO_LIMIT: usize = 300;
 const MESSAGE_TTL: Duration = Duration::from_millis(2500);
-const HELP: &str = "Esc List  ^A All  ^F Find  ^L Copy para  ^T Todo  ^O Edit  ^Q Quit";
+const HELP: &str = "^Q Quit  Esc List  ^F Find  ^A All  ^L Copy para  ^T Todo  ^O Edit";
 const FIND_HELP: &str = "Enter Next  Up Previous  Esc Close";
 const REVERSE_ON: &str = "\x1b[7m";
 const REVERSE_OFF: &str = "\x1b[27m";
@@ -84,12 +84,15 @@ pub struct Editor {
     message: Option<(String, Instant)>,
     find: Option<Find>,
     disk_mtime: Option<SystemTime>,
+    disk_content: Option<String>,
     frame: Option<Frame>,
 }
 
 fn parse(content: &str) -> Vec<Line> {
     let body = content.strip_suffix('\n').unwrap_or(content);
-    body.split('\n').map(|l| to_line(l.strip_suffix('\r').unwrap_or(l))).collect()
+    body.split('\n')
+        .map(|l| to_line(l.strip_suffix('\r').unwrap_or(l)))
+        .collect()
 }
 
 impl Editor {
@@ -97,6 +100,7 @@ impl Editor {
         let (cols, rows) = crossterm::terminal::size().unwrap_or((80, 24));
         let mut e = Self {
             disk_mtime: store::modified(&path),
+            disk_content: path.exists().then(|| content.to_string()),
             path,
             lines: parse(content),
             cy: 0,
@@ -134,6 +138,7 @@ impl Editor {
         self.find = None;
         self.dirty = false;
         self.disk_mtime = store::modified(&self.path);
+        self.disk_content = Some(content.to_string());
     }
 
     fn text(&self) -> String {
@@ -143,7 +148,11 @@ impl Editor {
     }
 
     fn joined(&self) -> String {
-        self.lines.iter().map(|l| line_str(l)).collect::<Vec<_>>().join("\n")
+        self.lines
+            .iter()
+            .map(|l| line_str(l))
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     fn is_blank(&self) -> bool {
@@ -151,8 +160,9 @@ impl Editor {
     }
 
     fn write(&mut self) -> io::Result<()> {
-        let on_disk = store::modified(&self.path);
-        if on_disk.is_some() && on_disk != self.disk_mtime {
+        let _guard = store::lock(&self.path)?;
+        let on_disk = store::read_optional(&self.path)?;
+        if on_disk != self.disk_content {
             let copy = store::conflict_path(&self.path);
             store::write_atomic(&copy, &self.text())?;
             self.path = copy;
@@ -161,6 +171,7 @@ impl Editor {
             store::write_atomic(&self.path, &self.text())?;
         }
         self.disk_mtime = store::modified(&self.path);
+        self.disk_content = Some(self.text());
         self.dirty = false;
         Ok(())
     }
@@ -174,9 +185,7 @@ impl Editor {
 
     pub fn close(&mut self, store: &Store) -> io::Result<()> {
         if self.is_blank() {
-            if self.path.exists() {
-                store.trash(&self.path)?;
-            }
+            store.trash_if_unchanged(&self.path, self.disk_content.as_deref())?;
             self.dirty = false;
             return Ok(());
         }
@@ -197,14 +206,24 @@ impl Editor {
         if !self.dirty {
             let on_disk = store::modified(&self.path);
             if on_disk.is_some() && on_disk != self.disk_mtime {
-                if let Ok(content) = store::read(&self.path) {
-                    self.reload(&content);
-                    self.flash("Reloaded changes from disk");
-                    redraw = Redraw::Full;
+                match store::read(&self.path) {
+                    Ok(content) => {
+                        self.reload(&content);
+                        self.flash("Reloaded changes from disk");
+                        redraw = Redraw::Full;
+                    }
+                    Err(err) => {
+                        self.flash(format!("Reload failed: {err}"));
+                        redraw = Redraw::Status;
+                    }
                 }
             }
         }
-        if self.message.as_ref().is_some_and(|(_, t)| t.elapsed() >= MESSAGE_TTL) {
+        if self
+            .message
+            .as_ref()
+            .is_some_and(|(_, t)| t.elapsed() >= MESSAGE_TTL)
+        {
             self.message = None;
             redraw = redraw.max(Redraw::Status);
         }
@@ -435,13 +454,20 @@ impl Editor {
     }
 
     fn open_find(&mut self) {
-        self.find = Some(Find { query: String::new(), origin: (self.cy, self.cx), matches: Vec::new(), current: None });
+        self.find = Some(Find {
+            query: String::new(),
+            origin: (self.cy, self.cx),
+            matches: Vec::new(),
+            current: None,
+        });
     }
 
     fn find_key(&mut self, k: KeyEvent) -> bool {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let alt = k.modifiers.contains(KeyModifiers::ALT);
-        let Some(f) = self.find.as_mut() else { return false };
+        let Some(f) = self.find.as_mut() else {
+            return false;
+        };
         match k.code {
             KeyCode::Esc => self.find = None,
             KeyCode::Enter | KeyCode::Down => self.find_step(true),
@@ -468,7 +494,10 @@ impl Editor {
         let q = to_line(&f.query.to_lowercase());
         let origin = f.origin;
         let matches = search(&self.lines, &q);
-        let current = matches.iter().position(|&m| m >= origin).or(if matches.is_empty() { None } else { Some(0) });
+        let current = matches
+            .iter()
+            .position(|&m| m >= origin)
+            .or(if matches.is_empty() { None } else { Some(0) });
         if let Some(f) = self.find.as_mut() {
             f.matches = matches;
             f.current = current;
@@ -489,7 +518,11 @@ impl Editor {
             return;
         }
         let cur = f.current.unwrap_or(0);
-        f.current = Some(if forward { (cur + 1) % n } else { (cur + n - 1) % n });
+        f.current = Some(if forward {
+            (cur + 1) % n
+        } else {
+            (cur + n - 1) % n
+        });
         self.select_current_match();
     }
 
@@ -505,12 +538,17 @@ impl Editor {
     }
 
     fn snapshot(&self) -> Snapshot {
-        Snapshot { lines: self.lines.clone(), cy: self.cy, cx: self.cx }
+        Snapshot {
+            lines: self.lines.clone(),
+            cy: self.cy,
+            cx: self.cx,
+        }
     }
 
     fn checkpoint(&mut self, kind: Edit) {
-        let same_group =
-            kind != Edit::Other && self.group == Some(kind) && self.last_edit.elapsed() < GROUP_WINDOW;
+        let same_group = kind != Edit::Other
+            && self.group == Some(kind)
+            && self.last_edit.elapsed() < GROUP_WINDOW;
         if !same_group {
             let snap = self.snapshot();
             self.undo.push(snap);
@@ -791,7 +829,10 @@ impl Editor {
             loop {
                 let line = &self.lines[self.cy];
                 let (r, _) = cursor_in_line(line, &wrap_starts(line, w), self.cx);
-                let above: usize = self.lines[self.top..self.cy].iter().map(|l| wrap_starts(l, w).len()).sum();
+                let above: usize = self.lines[self.top..self.cy]
+                    .iter()
+                    .map(|l| wrap_starts(l, w).len())
+                    .sum();
                 if above + r < self.height || self.cy == self.top {
                     break;
                 }
@@ -855,7 +896,11 @@ impl Editor {
                 let (r, c) = cursor_in_line(line, &starts, self.cx);
                 cur = (c.min(w - 1), (row + r).saturating_sub(first).min(h - 1));
             }
-            blocks.push(Block { row, rows: visible, text });
+            blocks.push(Block {
+                row,
+                rows: visible,
+                text,
+            });
             row += visible;
             li += 1;
         }
@@ -864,14 +909,21 @@ impl Editor {
             f.cols == cols
                 && f.rows == rows
                 && f.blocks.len() == blocks.len()
-                && f.blocks.iter().zip(&blocks).all(|(a, b)| a.row == b.row && a.rows == b.rows)
+                && f.blocks
+                    .iter()
+                    .zip(&blocks)
+                    .all(|(a, b)| a.row == b.row && a.rows == b.rows)
         });
         match &prev {
             Some(p) => {
                 for (old, new) in p.blocks.iter().zip(&blocks) {
                     if old.text != new.text {
                         for r in new.row..new.row + new.rows {
-                            queue!(out, cursor::MoveTo(0, r as u16), Clear(ClearType::CurrentLine))?;
+                            queue!(
+                                out,
+                                cursor::MoveTo(0, r as u16),
+                                Clear(ClearType::CurrentLine)
+                            )?;
                         }
                         queue!(out, cursor::MoveTo(0, new.row as u16), Print(&new.text))?;
                     }
@@ -904,7 +956,11 @@ impl Editor {
             };
             let query = truncate(&f.query, w.saturating_sub(str_width(label) + 12));
             let room = w.saturating_sub(str_width(label) + str_width(&query) + str_width(&count));
-            let help = if room > 3 { format!("   {}", truncate(FIND_HELP, room - 3)) } else { String::new() };
+            let help = if room > 3 {
+                format!("   {}", truncate(FIND_HELP, room - 3))
+            } else {
+                String::new()
+            };
             let cx = (str_width(label) + str_width(&query)).min(w) as u16;
             return queue!(
                 out,
@@ -921,18 +977,36 @@ impl Editor {
             );
         }
 
-        let title = if self.is_blank() { "New note".to_string() } else { store::title_of(&self.joined()) };
+        let title = if self.is_blank() {
+            "New note".to_string()
+        } else {
+            store::title_of(&self.joined())
+        };
         let state = if self.dirty { "Editing" } else { "Saved" };
-        let left = truncate(&format!("{title}  {state}"), w.min(40));
+        let essential = "^Q Quit  Esc List";
+        let left_limit = if self.message.is_none() {
+            w.saturating_sub(str_width(essential) + 4).min(40)
+        } else {
+            w.min(24)
+        };
+        let left = truncate(&format!("{title}  {state}"), left_limit);
         let (right, highlight) = match &self.message {
             Some((m, _)) => (m.as_str(), true),
             None => (HELP, false),
         };
         let room = w.saturating_sub(str_width(&left));
-        let right = if room > 3 { format!("   {}", truncate(right, room - 3)) } else { String::new() };
+        let right = if room > 3 {
+            format!("   {}", truncate(right, room - 3))
+        } else {
+            String::new()
+        };
         queue!(out, SetAttribute(Attribute::Dim), Print(&left))?;
         if highlight {
-            queue!(out, SetAttribute(Attribute::Reset), SetAttribute(Attribute::Bold))?;
+            queue!(
+                out,
+                SetAttribute(Attribute::Reset),
+                SetAttribute(Attribute::Bold)
+            )?;
         }
         queue!(
             out,
@@ -969,7 +1043,10 @@ fn leading_spaces(line: &[String]) -> usize {
 
 fn list_marker(line: &[String]) -> (usize, Line) {
     let head = line_str(&line[..line.len().min(12)]);
-    if ["- [ ] ", "- [x] ", "- [X] "].iter().any(|p| head.starts_with(p)) {
+    if ["- [ ] ", "- [x] ", "- [X] "]
+        .iter()
+        .any(|p| head.starts_with(p))
+    {
         return (6, to_line("- [ ] "));
     }
     if let Some(p) = ["- ", "* ", "+ "].iter().find(|p| head.starts_with(*p)) {
@@ -1161,9 +1238,41 @@ mod tests {
         std::fs::write(&path, "Edited elsewhere\n").unwrap();
         typ(&mut e, " added");
         e.write().unwrap();
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "Edited elsewhere\n");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "Edited elsewhere\n"
+        );
         assert_ne!(e.path, path);
-        assert_eq!(std::fs::read_to_string(&e.path).unwrap(), "Original added\n");
+        assert_eq!(
+            std::fs::read_to_string(&e.path).unwrap(),
+            "Original added\n"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn conflict_detection_compares_content_even_when_mtime_matches() {
+        let dir = std::env::temp_dir().join(format!("memo-same-time-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("note.md");
+        std::fs::write(&path, "Original\n").unwrap();
+        let mut e = Editor::new(path.clone(), "Original\n", false, None);
+        let modified = e.disk_mtime.unwrap();
+        std::fs::write(&path, "Changed!\n").unwrap();
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        typ(&mut e, " local");
+        e.write().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "Changed!\n");
+        assert_ne!(e.path, path);
+        assert_eq!(
+            std::fs::read_to_string(&e.path).unwrap(),
+            "Original local\n"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -17,8 +17,10 @@ const HELP: &str = "\
 memo: terminal notepad
 
 Usage
-  memo                 Write a new note (Esc opens the list)
-  memo l               List / search notes (supports Korean initials)
+  memo                 Choose a note from the searchable list
+  memo new             Write a new note
+  memo pick [query]    Choose a note, optionally starting with a search
+  memo l [query]       List / search notes (supports Korean initials)
   memo today           Open today's note
   memo buy milk        Append a timestamped line to inbox.md
   memo cat [query]     Print a matching note (latest if no query)
@@ -42,8 +44,15 @@ Editing
 List
   Type         Search immediately
   Enter        Open note (create one from the query if no results)
+  Up/Down      Choose a note       Tab          Toggle note preview
   Ctrl+N       New note            Ctrl+P       Pin/unpin
-  Ctrl+C       Copy note           Ctrl+D       Move to .trash (30 days)
+  Space        Mark/unmark (when search is empty)
+  Ctrl+Space   Mark/unmark in search (Insert also works)
+  Ctrl+A       Mark all results    Esc          Clear search, then marks
+  Ctrl+C       Copy marked notes   Ctrl+D       Delete marked notes (confirm)
+  Ctrl+R       Refresh from disk
+  With no marked notes, copy/delete applies to the highlighted note.
+  Marked notes remain selected across searches. Trash is kept for 30 days.
 
 To select only the note with Cmd+A, map it to Ctrl+A (0x01):
   Ghostty: keybind = super+a=text:\\x01
@@ -64,12 +73,15 @@ fn run() -> io::Result<()> {
     let store = Store::open()?;
     match args.first().map(String::as_str) {
         None if !io::stdin().is_terminal() => from_stdin(&store),
-        None => app::run(&store, app::Start::New),
+        None => app::run(&store, app::Start::List(String::new())),
         Some("-h" | "--help" | "help") => {
             print!("{HELP}");
             Ok(())
         }
-        Some("l" | "ls" | "list") => app::run(&store, app::Start::List),
+        Some("new") => app::run(&store, app::Start::New),
+        Some("l" | "ls" | "list" | "pick" | "open") => {
+            app::run(&store, app::Start::List(args[1..].join(" ")))
+        }
         Some("today") => app::run(&store, app::Start::Today),
         Some("cat") => cat(&store, &args[1..].join(" ")),
         Some("path") => {
@@ -112,14 +124,20 @@ fn from_stdin(store: &Store) -> io::Result<()> {
                 Err(e) => break Err(e),
             }
         };
-        let _ = tx.send(Some(result.and_then(|()| String::from_utf8(buf).map_err(io::Error::other))));
+        let _ =
+            tx.send(Some(result.and_then(|()| {
+                String::from_utf8(buf).map_err(io::Error::other)
+            })));
     });
     let first = rx.recv_timeout(STDIN_WAIT).map_err(|_| {
         io::Error::other("No input received. Run `memo` in a terminal or see `memo -h`")
     })?;
     let mut s = match first {
         Some(r) => r?,
-        None => rx.recv().map_err(io::Error::other)?.unwrap_or_else(|| Ok(String::new()))?,
+        None => rx
+            .recv()
+            .map_err(io::Error::other)?
+            .unwrap_or_else(|| Ok(String::new()))?,
     };
     if s.trim().is_empty() {
         return Ok(());
@@ -127,6 +145,7 @@ fn from_stdin(store: &Store) -> io::Result<()> {
     if !s.ends_with('\n') {
         s.push('\n');
     }
+    let _guard = store::lock(&store.inbox_path())?;
     let path = store.new_note_path();
     store::write_atomic(&path, &s)?;
     println!("{}", path.display());
@@ -134,7 +153,11 @@ fn from_stdin(store: &Store) -> io::Result<()> {
 }
 
 fn cat(store: &Store, query: &str) -> io::Result<()> {
-    let terms: Vec<String> = query.to_lowercase().split_whitespace().map(String::from).collect();
+    let terms: Vec<String> = query
+        .to_lowercase()
+        .split_whitespace()
+        .map(String::from)
+        .collect();
     let note = store
         .notes()?
         .into_iter()

@@ -2,7 +2,8 @@ use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
 pub fn copy(out: &mut impl Write, text: &str) -> io::Result<()> {
-    let remote = std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some();
+    let remote =
+        std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some();
     if !remote && native(text) {
         return Ok(());
     }

@@ -75,7 +75,11 @@ pub fn cursor_in_line(line: &[String], starts: &[usize], cx: usize) -> (usize, u
 pub fn index_at_col(line: &[String], starts: &[usize], row: usize, want: usize) -> usize {
     let start = starts[row];
     let last_row = row + 1 == starts.len();
-    let end = if last_row { line.len() } else { starts[row + 1] };
+    let end = if last_row {
+        line.len()
+    } else {
+        starts[row + 1]
+    };
     let mut col = 0;
     for (i, g) in line.iter().enumerate().take(end).skip(start) {
         let w = gw(g);
@@ -96,7 +100,9 @@ pub fn is_space(g: &str) -> bool {
 }
 
 fn is_word(g: &str) -> bool {
-    g.chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_')
+    g.chars()
+        .next()
+        .is_some_and(|c| c.is_alphanumeric() || c == '_')
 }
 
 pub fn word_start(line: &[String], cx: usize) -> usize {
@@ -124,7 +130,9 @@ pub fn word_end(line: &[String], cx: usize) -> usize {
 }
 
 const CHOSEONG: [char; 19] = [
-    '\u{3131}', '\u{3132}', '\u{3134}', '\u{3137}', '\u{3138}', '\u{3139}', '\u{3141}', '\u{3142}', '\u{3143}', '\u{3145}', '\u{3146}', '\u{3147}', '\u{3148}', '\u{3149}', '\u{314a}', '\u{314b}', '\u{314c}', '\u{314d}', '\u{314e}',
+    '\u{3131}', '\u{3132}', '\u{3134}', '\u{3137}', '\u{3138}', '\u{3139}', '\u{3141}', '\u{3142}',
+    '\u{3143}', '\u{3145}', '\u{3146}', '\u{3147}', '\u{3148}', '\u{3149}', '\u{314a}', '\u{314b}',
+    '\u{314c}', '\u{314d}', '\u{314e}',
 ];
 
 pub fn choseong(s: &str) -> String {
@@ -151,7 +159,10 @@ mod tests {
         assert_eq!(wrap_starts(&to_line("abcd"), 4), vec![0]);
         assert_eq!(wrap_starts(&to_line("abcde"), 4), vec![0, 4]);
         assert_eq!(wrap_starts(&to_line("abc\u{ac00}\u{b098}"), 4), vec![0, 3]);
-        assert_eq!(wrap_starts(&to_line("\u{ac00}\u{b098}\u{b2e4}"), 4), vec![0, 2]);
+        assert_eq!(
+            wrap_starts(&to_line("\u{ac00}\u{b098}\u{b2e4}"), 4),
+            vec![0, 2]
+        );
         assert_eq!(wrap_starts(&to_line("\tab"), 5), vec![0, 2]);
     }
 
@@ -184,14 +195,23 @@ mod tests {
 
     #[test]
     fn truncates_to_width() {
-        assert_eq!(truncate("\u{ac00}\u{b098}\u{b2e4}", 6), "\u{ac00}\u{b098}\u{b2e4}");
+        assert_eq!(
+            truncate("\u{ac00}\u{b098}\u{b2e4}", 6),
+            "\u{ac00}\u{b098}\u{b2e4}"
+        );
         assert_eq!(truncate("\u{ac00}\u{b098}\u{b2e4}", 5), "\u{ac00}\u{b098}…");
-        assert_eq!(str_width(&truncate("\u{ac00}\u{b098}\u{b2e4}\u{b77c}", 4)), 3);
+        assert_eq!(
+            str_width(&truncate("\u{ac00}\u{b098}\u{b2e4}\u{b77c}", 4)),
+            3
+        );
     }
 
     #[test]
     fn initials() {
-        assert_eq!(choseong("\u{c6b0}\u{c720} \u{c0ac}\u{ae30}"), "\u{3147}\u{3147}\u{3145}\u{3131}");
+        assert_eq!(
+            choseong("\u{c6b0}\u{c720} \u{c0ac}\u{ae30}"),
+            "\u{3147}\u{3147}\u{3145}\u{3131}"
+        );
         assert!(is_choseong_only("\u{3147}\u{3147}\u{3145}\u{3131}"));
         assert!(!is_choseong_only("\u{c6b0}\u{c720}"));
     }
