@@ -1,6 +1,8 @@
-# memo
+# tote
 
-A notepad for your terminal. A single binary that saves notes as plain Markdown files.
+**Terminal + note. Your thoughts, to go.**
+
+A tiny terminal notepad for passing thoughts worth keeping. One Rust binary. Notes in plain Markdown.
 
 ## Installation
 
