@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install Linux linker
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Verify version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          package = json.loads(subprocess.check_output(['cargo', 'metadata', '--no-deps', '--format-version', '1']))['packages'][0]
+          assert os.environ['RELEASE_TAG'] == 'v' + package['version'], 'Tag must match Cargo.toml version'
+          PY
+      - run: cargo test --locked --target ${{ matrix.target }}
+      - run: cargo build --locked --release --target ${{ matrix.target }}
+      - name: Package executable
+        run: python3 scripts/package-release.py target/${{ matrix.target }}/release/memo ${{ matrix.target }} dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memo-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          cat > release-notes.md <<'NOTES'
+          Install on macOS or Linux without Rust:
+
+          ```sh
+          curl -fsSL https://raw.githubusercontent.com/catuscio/memo/main/install.sh | sh
+          ```
+
+          Prebuilt executables are available for Apple Silicon and Intel Macs, and ARM64 and x86-64 Linux. Each archive includes a SHA-256 checksum file. Notes are stored separately from the executable and preserved when updating.
+          NOTES
+          gh release create "$RELEASE_TAG" dist/* --verify-tag --latest --title "memo $RELEASE_TAG" --notes-file release-notes.md

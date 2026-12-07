@@ -4,7 +4,36 @@ A notepad for your terminal. A single binary that saves notes as plain Markdown 
 
 ## Installation
 
-### 1. Install Rust and build tools
+### One-command install (macOS and Linux)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/catuscio/memo/main/install.sh | sh
+```
+
+No Rust, Cargo, Git, or compiler is required. The installer detects your OS and CPU, downloads the latest prebuilt executable, verifies its SHA-256 checksum, and installs it in `~/.local/bin`. Apple Silicon and Intel Macs, plus ARM64 and x86-64 Linux, are supported.
+
+Run `memo` to choose a note or `memo new` to create one. If `~/.local/bin` was missing from `PATH`, the installer adds it to your zsh, bash, or POSIX shell startup file. Open a new terminal to pick up the change, or run `~/.local/bin/memo` immediately. Other shells may need a manual PATH change.
+
+Run the same installation command again to update. To uninstall this installation:
+
+```sh
+rm "$HOME/.local/bin/memo"
+```
+
+Your saved notes remain in their storage directory. If you previously installed another `memo` executable, the installer reports its path so you can check which copy you are running.
+
+For a custom installation directory or a specific release, download the script and run it with optional settings:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/catuscio/memo/main/install.sh -o install-memo.sh
+MEMO_INSTALL_DIR="$HOME/bin" MEMO_VERSION=v0.1.0 sh install-memo.sh
+```
+
+Add a custom installation directory to your `PATH` yourself.
+
+### Build from source
+
+#### 1. Install Rust and build tools
 
 You need Rust 1.89 or newer, Cargo, Git, and a C/C++ linker. Cargo is included with Rust.
 
@@ -44,7 +73,7 @@ cargo --version
 git --version
 ```
 
-### 2. Install memo
+#### 2. Install memo
 
 Install directly from this repository:
 
@@ -62,7 +91,7 @@ cargo install --path . --locked
 
 Cargo builds an optimized binary and normally installs it in `~/.cargo/bin` (`%USERPROFILE%\.cargo\bin` on Windows). The installation directory can differ if you customized Cargo's settings. See the [Cargo installation reference](https://doc.rust-lang.org/cargo/commands/cargo-install.html).
 
-### 3. Check the installation
+#### 3. Check the installation
 
 On macOS or Linux:
 
@@ -96,7 +125,7 @@ $env:MEMO_DIR = Join-Path $env:USERPROFILE 'Documents\memo'
 & "$env:USERPROFILE\.cargo\bin\memo.exe" -h
 ```
 
-### Update or uninstall
+#### Update or uninstall a Cargo installation
 
 To install the latest code from `main`, including changes that keep the same package version:
 
