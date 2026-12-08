@@ -1,13 +1,71 @@
 //! Tells the user when a newer release exists, without ever making them wait on the network.
 
 use std::fs;
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const REPO: &str = "https://github.com/catuscio/tote";
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
+const INSTALL_SCRIPT: &str = "https://raw.githubusercontent.com/catuscio/tote/main/install.sh";
+
+/// How this copy of tote was installed, which decides how to replace it.
+enum Install {
+    Cargo,
+    Script { dir: PathBuf },
+}
+
+/// `tote update`: replaces this copy with the latest release, the same way it was installed.
+pub fn run(force: bool) -> io::Result<()> {
+    let latest = fetch_latest()
+        .ok_or_else(|| io::Error::other("Could not reach GitHub to find the latest release"))?;
+    record(&latest);
+    if !force && !is_newer(&latest, CURRENT) {
+        println!("tote v{CURRENT} is up to date (latest release: {latest}).");
+        return Ok(());
+    }
+    let install = current_install()?;
+    if cfg!(windows) {
+        // A running .exe cannot be replaced on Windows, so leave the update to the user.
+        println!(
+            "tote {latest} is available. Close tote and run:\n  {}",
+            command_for(&install)
+        );
+        return Ok(());
+    }
+    println!("Updating tote v{CURRENT} to {latest}...");
+    let status = match &install {
+        Install::Cargo => Command::new("cargo")
+            .args([
+                "install",
+                "--git",
+                &format!("{REPO}.git"),
+                "--branch",
+                "main",
+                "--locked",
+                "--force",
+            ])
+            .status(),
+        Install::Script { dir } => Command::new("sh")
+            .arg("-c")
+            .arg(format!(
+                "curl --proto '=https' --tlsv1.2 -fsSL {INSTALL_SCRIPT} | sh"
+            ))
+            .env("TOTE_INSTALL_DIR", dir)
+            .env("TOTE_VERSION", &latest)
+            .status(),
+    }
+    .map_err(|e| io::Error::other(format!("Could not start the update: {e}")))?;
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "Update failed. To update manually, run:\n  {}",
+            command_for(&install)
+        )));
+    }
+    Ok(())
+}
 
 /// Refreshes the cached latest version in the background when the last check is a day old.
 pub fn check_in_background() {
@@ -33,9 +91,14 @@ pub fn notice() -> Option<String> {
         return None;
     }
     Some(format!(
-        "tote {latest} is available (you have v{CURRENT}). Update with:\n  {}\n",
-        update_command()
+        "tote {latest} is available (you have v{CURRENT}). Run `tote update` to install it.\n"
     ))
+}
+
+fn record(latest: &str) {
+    if let Some(path) = cache_path() {
+        let _ = save(&path, &format!("{}\n{latest}\n", now()));
+    }
 }
 
 fn enabled() -> bool {
@@ -107,15 +170,25 @@ fn is_newer(latest: &str, current: &str) -> bool {
     matches!((version(latest), version(current)), (Some(l), Some(c)) if l > c)
 }
 
-fn update_command() -> String {
-    let from_cargo = std::env::current_exe()
-        .ok()
-        .is_some_and(|p| p.components().any(|c| c.as_os_str() == ".cargo"));
-    if from_cargo || cfg!(windows) {
-        format!("cargo install --git {REPO}.git --branch main --locked --force")
+fn current_install() -> io::Result<Install> {
+    let exe = std::env::current_exe()?;
+    let exe = fs::canonicalize(&exe).unwrap_or(exe);
+    Ok(install_of(&exe))
+}
+
+fn install_of(exe: &Path) -> Install {
+    if exe.components().any(|c| c.as_os_str() == ".cargo") {
+        Install::Cargo
     } else {
-        "curl -fsSL https://raw.githubusercontent.com/catuscio/tote/main/install.sh | sh"
-            .to_string()
+        let dir = exe.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+        Install::Script { dir }
+    }
+}
+
+fn command_for(install: &Install) -> String {
+    match install {
+        Install::Cargo => format!("cargo install --git {REPO}.git --branch main --locked --force"),
+        Install::Script { .. } => format!("curl -fsSL {INSTALL_SCRIPT} | sh"),
     }
 }
 
@@ -138,6 +211,18 @@ mod tests {
         assert!(!is_newer("", "0.1.0"));
         assert!(!is_newer("latest", "0.1.0"));
         assert!(!is_newer("v1.2", "0.1.0"));
+    }
+
+    #[test]
+    fn tells_cargo_installs_from_installer_ones() {
+        assert!(matches!(
+            install_of(Path::new("/Users/a/.cargo/bin/tote")),
+            Install::Cargo
+        ));
+        let Install::Script { dir } = install_of(Path::new("/Users/a/.local/bin/tote")) else {
+            panic!("expected an installer copy");
+        };
+        assert_eq!(dir, Path::new("/Users/a/.local/bin"));
     }
 
     #[test]

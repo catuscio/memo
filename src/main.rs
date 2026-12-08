@@ -26,6 +26,7 @@ Usage
   tote buy milk        Append a timestamped line to inbox.md
   tote cat [query]     Print a matching note (latest if no query)
   tote path            Print the storage directory
+  tote update          Update to the latest release (--force reinstalls)
   pbpaste | tote       Save standard input as a new note
   tote -- ls           Add text that matches a command name to the inbox
 
@@ -87,6 +88,11 @@ fn run() -> io::Result<()> {
         }
         Some("today") => interactive(&store, app::Start::Today),
         Some("cat") => cat(&store, &args[1..].join(" ")),
+        Some("update") => match args.get(1).map(String::as_str) {
+            None => update::run(false),
+            Some("--force") => update::run(true),
+            Some(_) => Err(io::Error::other("Usage: tote update [--force]")),
+        },
         Some("path") => {
             println!("{}", store.dir().display());
             Ok(())

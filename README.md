@@ -16,7 +16,7 @@ No Rust, Cargo, Git, or compiler is required. The installer detects your OS and 
 
 Run `tote` to choose a note or `tote new` to create one. If `~/.local/bin` was missing from `PATH`, the installer adds it to your zsh, bash, or POSIX shell startup file. Open a new terminal to pick up the change, or run `~/.local/bin/tote` immediately. Other shells may need a manual PATH change.
 
-Run the same installation command again to update; tote also tells you when a new release is out (see [Update notices](#update-notices)). To uninstall this installation:
+To update, run `tote update`, or run the same installation command again. tote also tells you when a new release is out (see [Updates](#updates)). To uninstall this installation:
 
 ```sh
 rm "$HOME/.local/bin/tote"
@@ -129,7 +129,7 @@ $env:TOTE_DIR = Join-Path $env:USERPROFILE 'Documents\tote'
 
 #### Update or uninstall a Cargo installation
 
-To install the latest code from `main`, including changes that keep the same package version:
+`tote update` updates a Cargo installation when a new release is out. To install the latest code from `main` yourself, including changes that keep the same package version:
 
 ```sh
 cargo install --git https://github.com/catuscio/tote.git --branch main --locked --force
@@ -175,9 +175,11 @@ Cmd+C uses your terminal's own text selection. To copy text selected with tote's
 
 Outside the interactive interface, such as during an installation or a piped command, Ctrl+C keeps its normal interrupt behavior.
 
-## Update notices
+## Updates
 
-Once a day, tote checks GitHub in the background for a newer release while the list or editor is open. It never waits on the network. When a newer release exists, tote prints the version and the command to update it after you quit the list or editor, and at the end of `tote -h`. Commands meant for scripts, such as `tote cat`, `tote path`, piped input, and inbox appends, never print the notice.
+Run `tote update` to install the latest release. It replaces the copy you are running the same way it was installed: with the installer for an installer copy, or with `cargo install` for a Cargo copy. It does nothing when you are already up to date; `tote update --force` reinstalls anyway. On Windows, it prints the update command instead, because a running executable cannot replace itself.
+
+Once a day, tote checks GitHub in the background for a newer release while the list or editor is open. It never waits on the network. When a newer release exists, tote prints the new version and suggests `tote update` after you quit the list or editor, and at the end of `tote -h`. Commands meant for scripts, such as `tote cat`, `tote path`, piped input, and inbox appends, never print the notice.
 
 The check uses `curl` and stores its result in `~/.cache/tote/latest-version` (`$XDG_CACHE_HOME/tote` when set). To turn it off, set `TOTE_NO_UPDATE_CHECK=1`.
 
