@@ -4,6 +4,7 @@ mod editor;
 mod list;
 mod store;
 mod text;
+mod update;
 
 use std::io::{self, IsTerminal, Read, Write};
 use std::sync::mpsc;
@@ -59,6 +60,7 @@ To select only the note with Cmd+A, map it to Ctrl+A (0x01):
   iTerm2:  Settings > Keys > Key Bindings: Cmd+A -> Send Hex Code 0x01
 
 Storage: ~/Documents/tote (override with TOTE_DIR)
+Updates: checked once a day (TOTE_NO_UPDATE_CHECK=1 turns this off)
 ";
 
 fn main() {
@@ -73,16 +75,17 @@ fn run() -> io::Result<()> {
     let store = Store::open()?;
     match args.first().map(String::as_str) {
         None if !io::stdin().is_terminal() => from_stdin(&store),
-        None => app::run(&store, app::Start::List(String::new())),
+        None => interactive(&store, app::Start::List(String::new())),
         Some("-h" | "--help" | "help") => {
             print!("{HELP}");
+            show_update_notice();
             Ok(())
         }
-        Some("new") => app::run(&store, app::Start::New),
+        Some("new") => interactive(&store, app::Start::New),
         Some("l" | "ls" | "list" | "pick" | "open") => {
-            app::run(&store, app::Start::List(args[1..].join(" ")))
+            interactive(&store, app::Start::List(args[1..].join(" ")))
         }
-        Some("today") => app::run(&store, app::Start::Today),
+        Some("today") => interactive(&store, app::Start::Today),
         Some("cat") => cat(&store, &args[1..].join(" ")),
         Some("path") => {
             println!("{}", store.dir().display());
@@ -90,6 +93,22 @@ fn run() -> io::Result<()> {
         }
         Some("--") => add(&store, &args[1..].join(" ")),
         Some(_) => add(&store, &args.join(" ")),
+    }
+}
+
+/// Runs the full-screen app, checking for a newer release meanwhile and mentioning it on exit.
+fn interactive(store: &Store, start: app::Start) -> io::Result<()> {
+    update::check_in_background();
+    app::run(store, start)?;
+    show_update_notice();
+    Ok(())
+}
+
+fn show_update_notice() {
+    if io::stderr().is_terminal() {
+        if let Some(notice) = update::notice() {
+            eprint!("\n{notice}");
+        }
     }
 }
 

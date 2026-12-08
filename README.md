@@ -16,19 +16,19 @@ No Rust, Cargo, Git, or compiler is required. The installer detects your OS and 
 
 Run `tote` to choose a note or `tote new` to create one. If `~/.local/bin` was missing from `PATH`, the installer adds it to your zsh, bash, or POSIX shell startup file. Open a new terminal to pick up the change, or run `~/.local/bin/tote` immediately. Other shells may need a manual PATH change.
 
-Run the same installation command again to update. To uninstall this installation:
+Run the same installation command again to update; tote also tells you when a new release is out (see [Update notices](#update-notices)). To uninstall this installation:
 
 ```sh
 rm "$HOME/.local/bin/tote"
 ```
 
-Your saved notes remain in their storage directory. If you previously installed another `tote` executable, the installer reports its path so you can check which copy you are running.
+Your saved notes remain in their storage directory. If you previously installed another `tote` executable, the installer reports its path so you can check which copy you are running. If you installed tote under its earlier name, `memo`, remove the old copy with `rm "$HOME/.local/bin/memo"`.
 
 For a custom installation directory or a specific release, download the script and run it with optional settings:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/catuscio/tote/main/install.sh -o install-tote.sh
-TOTE_INSTALL_DIR="$HOME/bin" TOTE_VERSION=v0.1.0 sh install-tote.sh
+TOTE_INSTALL_DIR="$HOME/bin" TOTE_VERSION=v0.2.0 sh install-tote.sh
 ```
 
 Add a custom installation directory to your `PATH` yourself.
@@ -174,6 +174,12 @@ Inside tote's interactive list and editor, Ctrl+C is handled as a copy shortcut.
 Cmd+C uses your terminal's own text selection. To copy text selected with tote's keyboard shortcuts, use Ctrl+C or Ctrl+Y. The note body starts at column zero without margins, borders, or line numbers. Long lines are wrapped by the terminal, and mouse capture stays disabled for drag-to-copy selection.
 
 Outside the interactive interface, such as during an installation or a piped command, Ctrl+C keeps its normal interrupt behavior.
+
+## Update notices
+
+Once a day, tote checks GitHub in the background for a newer release while the list or editor is open. It never waits on the network. When a newer release exists, tote prints the version and the command to update it after you quit the list or editor, and at the end of `tote -h`. Commands meant for scripts, such as `tote cat`, `tote path`, piped input, and inbox appends, never print the notice.
+
+The check uses `curl` and stores its result in `~/.cache/tote/latest-version` (`$XDG_CACHE_HOME/tote` when set). To turn it off, set `TOTE_NO_UPDATE_CHECK=1`.
 
 ## Storage
 
