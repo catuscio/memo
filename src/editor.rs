@@ -1229,7 +1229,7 @@ mod tests {
 
     #[test]
     fn writes_conflict_copy_when_changed_elsewhere() {
-        let dir = std::env::temp_dir().join(format!("memo-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tote-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("note.md");
         std::fs::write(&path, "Original\n").unwrap();
@@ -1252,7 +1252,7 @@ mod tests {
 
     #[test]
     fn conflict_detection_compares_content_even_when_mtime_matches() {
-        let dir = std::env::temp_dir().join(format!("memo-same-time-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tote-same-time-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("note.md");
         std::fs::write(&path, "Original\n").unwrap();

@@ -71,13 +71,13 @@ jobs:
           PRIMARY_TARGET: ${{ matrix.target }}
           EXTRA_TARGET: ${{ matrix.extra }}
         run: |
-          python3 scripts/package-release.py "target/$PRIMARY_TARGET/release/memo" "$PRIMARY_TARGET" dist
+          python3 scripts/package-release.py "target/$PRIMARY_TARGET/release/tote" "$PRIMARY_TARGET" dist
           if [ -n "$EXTRA_TARGET" ]; then
-            python3 scripts/package-release.py "target/$EXTRA_TARGET/release/memo" "$EXTRA_TARGET" dist
+            python3 scripts/package-release.py "target/$EXTRA_TARGET/release/tote" "$EXTRA_TARGET" dist
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: memo-${{ matrix.target }}
+          name: tote-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 
@@ -102,9 +102,9 @@ jobs:
           Install on macOS or Linux without Rust:
 
           ```sh
-          curl -fsSL https://raw.githubusercontent.com/catuscio/memo/main/install.sh | sh
+          curl -fsSL https://raw.githubusercontent.com/catuscio/tote/main/install.sh | sh
           ```
 
           Prebuilt executables are available for Apple Silicon and Intel Macs, and ARM64 and x86-64 Linux. Each archive includes a SHA-256 checksum file. Notes are stored separately from the executable and preserved when updating.
           NOTES
-          gh release create "$RELEASE_TAG" dist/* --verify-tag --latest --title "memo $RELEASE_TAG" --notes-file release-notes.md
+          gh release create "$RELEASE_TAG" dist/* --verify-tag --latest --title "tote $RELEASE_TAG" --notes-file release-notes.md

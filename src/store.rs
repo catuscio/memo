@@ -42,12 +42,19 @@ impl Note {
 
 impl Store {
     pub fn open() -> io::Result<Self> {
-        let dir = match std::env::var_os("MEMO_DIR") {
+        let dir = match std::env::var_os("TOTE_DIR") {
             Some(d) if !d.is_empty() => PathBuf::from(d),
             _ => {
                 let home = std::env::var_os("HOME")
                     .ok_or_else(|| io::Error::other("HOME environment variable is not set"))?;
-                PathBuf::from(home).join("Documents").join("memo")
+                let documents = PathBuf::from(home).join("Documents");
+                let dir = documents.join("tote");
+                // Notes from before the rename to tote live in ~/Documents/memo.
+                let legacy = documents.join("memo");
+                if !dir.exists() && legacy.is_dir() {
+                    fs::rename(&legacy, &dir)?;
+                }
+                dir
             }
         };
         Self::open_at(dir)
@@ -356,7 +363,7 @@ mod tests {
     impl TestDir {
         fn new() -> Self {
             let id = TEMP_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!("memo-store-{}-{id}", std::process::id()));
+            let path = std::env::temp_dir().join(format!("tote-store-{}-{id}", std::process::id()));
             fs::create_dir_all(&path).unwrap();
             Self(path)
         }

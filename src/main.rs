@@ -14,19 +14,19 @@ use store::Store;
 const STDIN_WAIT: Duration = Duration::from_secs(3);
 
 const HELP: &str = "\
-memo: terminal notepad
+tote: terminal notepad
 
 Usage
-  memo                 Choose a note from the searchable list
-  memo new             Write a new note
-  memo pick [query]    Choose a note, optionally starting with a search
-  memo l [query]       List / search notes (supports Korean initials)
-  memo today           Open today's note
-  memo buy milk        Append a timestamped line to inbox.md
-  memo cat [query]     Print a matching note (latest if no query)
-  memo path            Print the storage directory
-  pbpaste | memo       Save standard input as a new note
-  memo -- ls           Add text that matches a command name to the inbox
+  tote                 Choose a note from the searchable list
+  tote new             Write a new note
+  tote pick [query]    Choose a note, optionally starting with a search
+  tote l [query]       List / search notes (supports Korean initials)
+  tote today           Open today's note
+  tote buy milk        Append a timestamped line to inbox.md
+  tote cat [query]     Print a matching note (latest if no query)
+  tote path            Print the storage directory
+  pbpaste | tote       Save standard input as a new note
+  tote -- ls           Add text that matches a command name to the inbox
 
 Editing
   Esc          Save and return to list (clear selection first)
@@ -58,12 +58,12 @@ To select only the note with Cmd+A, map it to Ctrl+A (0x01):
   Ghostty: keybind = super+a=text:\\x01
   iTerm2:  Settings > Keys > Key Bindings: Cmd+A -> Send Hex Code 0x01
 
-Storage: ~/Documents/memo (override with MEMO_DIR)
+Storage: ~/Documents/tote (override with TOTE_DIR)
 ";
 
 fn main() {
     if let Err(e) = run() {
-        eprintln!("memo: {e}");
+        eprintln!("tote: {e}");
         std::process::exit(1);
     }
 }
@@ -130,7 +130,7 @@ fn from_stdin(store: &Store) -> io::Result<()> {
             })));
     });
     let first = rx.recv_timeout(STDIN_WAIT).map_err(|_| {
-        io::Error::other("No input received. Run `memo` in a terminal or see `memo -h`")
+        io::Error::other("No input received. Run `tote` in a terminal or see `tote -h`")
     })?;
     let mut s = match first {
         Some(r) => r?,

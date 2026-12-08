@@ -1,7 +1,7 @@
 set -eu
 
 fail() {
-    printf 'memo: %s\n' "$*" >&2
+    printf 'tote: %s\n' "$*" >&2
     exit 1
 }
 
@@ -20,8 +20,8 @@ case "$(uname -m)" in
     *) fail "Unsupported CPU architecture: $(uname -m)" ;;
 esac
 
-repo=https://github.com/catuscio/memo
-version=${MEMO_VERSION:-}
+repo=https://github.com/catuscio/tote
+version=${TOTE_VERSION:-}
 if [ -z "$version" ]; then
     release_url=$(curl --proto '=https' --tlsv1.2 -fsSL -o /dev/null -w '%{url_effective}' "$repo/releases/latest") || fail 'Could not find the latest release.'
     version=${release_url##*/}
@@ -35,15 +35,15 @@ case "$version" in
 esac
 
 : "${HOME:?HOME must be set}"
-install_dir=${MEMO_INSTALL_DIR:-"$HOME/.local/bin"}
-asset="memo-$arch-$platform.tar.gz"
+install_dir=${TOTE_INSTALL_DIR:-"$HOME/.local/bin"}
+asset="tote-$arch-$platform.tar.gz"
 url="$repo/releases/download/$version/$asset"
 work_dir=$(mktemp -d)
 install_tmp=
 trap 'rm -rf "$work_dir"; if [ -n "$install_tmp" ]; then rm -f "$install_tmp"; fi' EXIT
 trap 'exit 1' HUP INT TERM
 
-printf 'Downloading memo %s for %s...\n' "$version" "$arch-$platform"
+printf 'Downloading tote %s for %s...\n' "$version" "$arch-$platform"
 curl --proto '=https' --tlsv1.2 -fsSL "$url" -o "$work_dir/$asset" || fail "Download failed: $url"
 curl --proto '=https' --tlsv1.2 -fsSL "$url.sha256" -o "$work_dir/$asset.sha256" || fail 'Could not download the checksum.'
 (
@@ -57,19 +57,19 @@ curl --proto '=https' --tlsv1.2 -fsSL "$url.sha256" -o "$work_dir/$asset.sha256"
     fi
 ) || fail 'Checksum verification failed; nothing was installed.'
 
-tar -xzf "$work_dir/$asset" -C "$work_dir" memo
-[ -f "$work_dir/memo" ] && [ ! -L "$work_dir/memo" ] || fail 'The archive does not contain a regular memo executable.'
+tar -xzf "$work_dir/$asset" -C "$work_dir" tote
+[ -f "$work_dir/tote" ] && [ ! -L "$work_dir/tote" ] || fail 'The archive does not contain a regular tote executable.'
 mkdir -p "$install_dir"
-[ ! -d "$install_dir/memo" ] || fail "$install_dir/memo is a directory."
-install_tmp=$(mktemp "$install_dir/.memo.XXXXXX")
-cp "$work_dir/memo" "$install_tmp"
+[ ! -d "$install_dir/tote" ] || fail "$install_dir/tote is a directory."
+install_tmp=$(mktemp "$install_dir/.tote.XXXXXX")
+cp "$work_dir/tote" "$install_tmp"
 chmod 755 "$install_tmp"
-mv -f "$install_tmp" "$install_dir/memo"
+mv -f "$install_tmp" "$install_dir/tote"
 install_tmp=
-printf '\nInstalled memo %s to %s/memo\n' "$version" "$install_dir"
+printf '\nInstalled tote %s to %s/tote\n' "$version" "$install_dir"
 
 case ":${PATH:-}:" in
-    *":$install_dir:"*) printf 'Run: memo\n' ;;
+    *":$install_dir:"*) printf 'Run: tote\n' ;;
     *)
         if [ "$install_dir" = "$HOME/.local/bin" ]; then
             path_line='export PATH="$HOME/.local/bin:$PATH"'
@@ -85,15 +85,15 @@ $HOME/.bash_profile" ;;
                 mkdir -p "$(dirname "$profile")"
                 if ! [ -f "$profile" ] || ! grep -Fqx "$path_line" "$profile"; then
                     printf '\n%s\n' "$path_line" >> "$profile"
-                    printf 'Added memo to PATH in %s\n' "$profile"
+                    printf 'Added tote to PATH in %s\n' "$profile"
                 fi
             done
         fi
-        printf 'Open a new terminal to use memo, or run it now: %s/memo\n' "$install_dir"
+        printf 'Open a new terminal to use tote, or run it now: %s/tote\n' "$install_dir"
         ;;
 esac
-existing=$(command -v memo || true)
-if [ -n "$existing" ] && [ "$existing" != "$install_dir/memo" ]; then
-    printf 'Another memo is currently on PATH: %s\n' "$existing"
-    printf 'Use %s/memo to run this installation.\n' "$install_dir"
+existing=$(command -v tote || true)
+if [ -n "$existing" ] && [ "$existing" != "$install_dir/tote" ]; then
+    printf 'Another tote is currently on PATH: %s\n' "$existing"
+    printf 'Use %s/tote to run this installation.\n' "$install_dir"
 fi

@@ -475,7 +475,7 @@ mod tests {
     impl Fixture {
         fn new() -> Self {
             let path = std::env::temp_dir().join(format!(
-                "memo-picker-{}-{}",
+                "tote-picker-{}-{}",
                 std::process::id(),
                 ID.fetch_add(1, Ordering::Relaxed)
             ));

@@ -9,26 +9,26 @@ A tiny terminal notepad for passing thoughts worth keeping. One Rust binary. Not
 ### One-command install (macOS and Linux)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/catuscio/memo/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/catuscio/tote/main/install.sh | sh
 ```
 
 No Rust, Cargo, Git, or compiler is required. The installer detects your OS and CPU, downloads the latest prebuilt executable, verifies its SHA-256 checksum, and installs it in `~/.local/bin`. Apple Silicon and Intel Macs, plus ARM64 and x86-64 Linux, are supported.
 
-Run `memo` to choose a note or `memo new` to create one. If `~/.local/bin` was missing from `PATH`, the installer adds it to your zsh, bash, or POSIX shell startup file. Open a new terminal to pick up the change, or run `~/.local/bin/memo` immediately. Other shells may need a manual PATH change.
+Run `tote` to choose a note or `tote new` to create one. If `~/.local/bin` was missing from `PATH`, the installer adds it to your zsh, bash, or POSIX shell startup file. Open a new terminal to pick up the change, or run `~/.local/bin/tote` immediately. Other shells may need a manual PATH change.
 
 Run the same installation command again to update. To uninstall this installation:
 
 ```sh
-rm "$HOME/.local/bin/memo"
+rm "$HOME/.local/bin/tote"
 ```
 
-Your saved notes remain in their storage directory. If you previously installed another `memo` executable, the installer reports its path so you can check which copy you are running.
+Your saved notes remain in their storage directory. If you previously installed another `tote` executable, the installer reports its path so you can check which copy you are running.
 
 For a custom installation directory or a specific release, download the script and run it with optional settings:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/catuscio/memo/main/install.sh -o install-memo.sh
-MEMO_INSTALL_DIR="$HOME/bin" MEMO_VERSION=v0.1.0 sh install-memo.sh
+curl -fsSL https://raw.githubusercontent.com/catuscio/tote/main/install.sh -o install-tote.sh
+TOTE_INSTALL_DIR="$HOME/bin" TOTE_VERSION=v0.1.0 sh install-tote.sh
 ```
 
 Add a custom installation directory to your `PATH` yourself.
@@ -75,19 +75,19 @@ cargo --version
 git --version
 ```
 
-#### 2. Install memo
+#### 2. Install tote
 
 Install directly from this repository:
 
 ```sh
-cargo install --git https://github.com/catuscio/memo.git --branch main --locked
+cargo install --git https://github.com/catuscio/tote.git --branch main --locked
 ```
 
 Or clone the repository and install from the checkout:
 
 ```sh
-git clone https://github.com/catuscio/memo.git
-cd memo
+git clone https://github.com/catuscio/tote.git
+cd tote
 cargo install --path . --locked
 ```
 
@@ -98,23 +98,23 @@ Cargo builds an optimized binary and normally installs it in `~/.cargo/bin` (`%U
 On macOS or Linux:
 
 ```sh
-memo -h
-memo
+tote -h
+tote
 ```
 
-In PowerShell, set the notes directory for the current session before launching memo:
+In PowerShell, set the notes directory for the current session before launching tote:
 
 ```powershell
-$env:MEMO_DIR = Join-Path $env:USERPROFILE 'Documents\memo'
-memo -h
-memo
+$env:TOTE_DIR = Join-Path $env:USERPROFILE 'Documents\tote'
+tote -h
+tote
 ```
 
-Add the `MEMO_DIR` assignment to your PowerShell profile if you want to reuse it in new sessions.
+Add the `TOTE_DIR` assignment to your PowerShell profile if you want to reuse it in new sessions.
 
-`memo -h` prints the command and keyboard reference. `memo` opens the note picker in an interactive terminal. If there are no notes yet, press Ctrl+N to create one, or run `memo new`.
+`tote -h` prints the command and keyboard reference. `tote` opens the note picker in an interactive terminal. If there are no notes yet, press Ctrl+N to create one, or run `tote new`.
 
-If you see `memo: command not found`, reopen your terminal or add Cargo's binary directory to your `PATH`. In a default macOS or Linux installation, you can load it for the current shell with:
+If you see `tote: command not found`, reopen your terminal or add Cargo's binary directory to your `PATH`. In a default macOS or Linux installation, you can load it for the current shell with:
 
 ```sh
 . "$HOME/.cargo/env"
@@ -123,8 +123,8 @@ If you see `memo: command not found`, reopen your terminal or add Cargo's binary
 In PowerShell, a default installation can also be launched directly with:
 
 ```powershell
-$env:MEMO_DIR = Join-Path $env:USERPROFILE 'Documents\memo'
-& "$env:USERPROFILE\.cargo\bin\memo.exe" -h
+$env:TOTE_DIR = Join-Path $env:USERPROFILE 'Documents\tote'
+& "$env:USERPROFILE\.cargo\bin\tote.exe" -h
 ```
 
 #### Update or uninstall a Cargo installation
@@ -132,7 +132,7 @@ $env:MEMO_DIR = Join-Path $env:USERPROFILE 'Documents\memo'
 To install the latest code from `main`, including changes that keep the same package version:
 
 ```sh
-cargo install --git https://github.com/catuscio/memo.git --branch main --locked --force
+cargo install --git https://github.com/catuscio/tote.git --branch main --locked --force
 ```
 
 If you installed from a local checkout, update and reinstall there:
@@ -145,7 +145,7 @@ cargo install --path . --locked --force
 To remove the executable:
 
 ```sh
-cargo uninstall memo
+cargo uninstall tote
 ```
 
 Your saved notes remain in their storage directory.
@@ -153,37 +153,37 @@ Your saved notes remain in their storage directory.
 ## Usage
 
 ```sh
-memo
-memo new
-memo pick shopping
-memo l
-memo buy milk
-memo -h
+tote
+tote new
+tote pick shopping
+tote l
+tote buy milk
+tote -h
 ```
 
-Run `memo` to choose a note. Type to search, use Up/Down to highlight a note, and press Enter to open it. The highlighted note has a `>` marker and a preview; press Tab to hide or show the preview. Use `memo pick shopping` to start with a search, `memo new` to write a new note, or `memo buy milk` to append a timestamped line to the inbox.
+Run `tote` to choose a note. Type to search, use Up/Down to highlight a note, and press Enter to open it. The highlighted note has a `>` marker and a preview; press Tab to hide or show the preview. Use `tote pick shopping` to start with a search, `tote new` to write a new note, or `tote buy milk` to append a timestamped line to the inbox.
 
 Use Space to mark notes when the search is empty, or Ctrl+Space / Insert while searching. Ctrl+A marks all current results. Marks remain across searches. Ctrl+C copies marked notes with Markdown separators; Ctrl+D asks before moving them to trash. With no marks, these actions apply to the highlighted note. Esc clears the search, then marks, then exits.
 
-Press Ctrl+R in the list to refresh notes from disk. Use `memo -h` for the full command and keyboard reference.
+Press Ctrl+R in the list to refresh notes from disk. Use `tote -h` for the full command and keyboard reference.
 
 ### macOS keyboard shortcuts
 
-Inside memo's interactive list and editor, Ctrl+C is handled as a copy shortcut. The application uses terminal raw mode, so Ctrl+C does not send the usual interrupt signal there. Ctrl+Q saves and quits the editor, or quits from the list. Ctrl+Y is an alternative copy shortcut in both views.
+Inside tote's interactive list and editor, Ctrl+C is handled as a copy shortcut. The application uses terminal raw mode, so Ctrl+C does not send the usual interrupt signal there. Ctrl+Q saves and quits the editor, or quits from the list. Ctrl+Y is an alternative copy shortcut in both views.
 
-Cmd+C uses your terminal's own text selection. To copy text selected with memo's keyboard shortcuts, use Ctrl+C or Ctrl+Y. The note body starts at column zero without margins, borders, or line numbers. Long lines are wrapped by the terminal, and mouse capture stays disabled for drag-to-copy selection.
+Cmd+C uses your terminal's own text selection. To copy text selected with tote's keyboard shortcuts, use Ctrl+C or Ctrl+Y. The note body starts at column zero without margins, borders, or line numbers. Long lines are wrapped by the terminal, and mouse capture stays disabled for drag-to-copy selection.
 
 Outside the interactive interface, such as during an installation or a piped command, Ctrl+C keeps its normal interrupt behavior.
 
 ## Storage
 
-Notes are stored in `~/Documents/memo`. Set `MEMO_DIR` to use a different directory. For example, on macOS or Linux:
+Notes are stored in `~/Documents/tote`. Notes saved by the earlier `memo` release in `~/Documents/memo` are moved there on first run. Set `TOTE_DIR` to use a different directory. For example, on macOS or Linux:
 
 ```sh
-MEMO_DIR="$HOME/notes" memo
+TOTE_DIR="$HOME/notes" tote
 ```
 
-Saves use unique temporary files and a folder lock to coordinate memo processes. If a note changes on disk while you edit it, your changes are saved to a conflict copy. External applications do not participate in the folder lock.
+Saves use unique temporary files and a folder lock to coordinate tote processes. If a note changes on disk while you edit it, your changes are saved to a conflict copy. External applications do not participate in the folder lock.
 
 ## License
 
